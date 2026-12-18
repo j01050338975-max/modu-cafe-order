@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>모두카페 주문</title>
+<meta property="og:title" content="모두카페 주문">
+<meta property="og:description" content="메뉴를 골라 주문해 주세요.">
+<meta property="og:type" content="website">
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+  :root { --bg:#F6F1E7; --card:#FFFDF8; --ink:#2B2A26; --mute:#8B857A; --line:#E4DCCB; --accent:#3F5E3A; --accent-soft:#E7EEDF; --chili:#C73E1D; }
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  body { font-family:'Apple SD Gothic Neo','Noto Sans KR',sans-serif; background:var(--bg); color:var(--ink); min-height:100vh; -webkit-text-size-adjust:100%; }
+  .wrap { max-width:480px; margin:0 auto; padding:0 18px 60px; }
+  h1 { font-size:22px; font-weight:800; }
+  h2 { font-size:18px; font-weight:800; }
+  .sub { font-size:13px; color:var(--mute); margin-top:4px; }
+  .center { text-align:center; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:16px; margin-bottom:14px; }
+  button { font-family:inherit; color:inherit; }
+  .btn-main, .btn-sub, .btn-ghost { display:block; width:100%; padding:14px; border-radius:14px; font-size:15px; font-weight:700; cursor:pointer; margin-bottom:10px; }
+  .btn-main { background:var(--accent); color:#fff; border:none; }
+  .btn-sub { background:var(--accent-soft); color:var(--accent); border:1px solid #CFDCC4; }
+  .btn-ghost { background:transparent; color:var(--mute); border:1px solid var(--line); }
+  .link { display:block; margin:8px auto 0; background:none; border:none; color:#aaa; font-size:12px; cursor:pointer; }
+  .back { background:none; border:none; font-size:22px; color:var(--mute); cursor:pointer; margin-right:8px; vertical-align:middle; }
+  .bar { height:8px; background:#EAE3D3; border-radius:99px; overflow:hidden; margin:8px 0 4px; }
+  .bar > i { display:block; height:100%; background:var(--accent); border-radius:99px; transition:width .4s; }
+  .member { display:flex; justify-content:space-between; align-items:center; width:100%; padding:15px 16px; background:var(--card); border:2px solid var(--line); border-radius:14px; font-size:15px; font-weight:700; text-align:left; cursor:pointer; margin-bottom:8px; }
+  .member.done { border-color:#B9CDAE; }
+  .member small { font-size:11px; font-weight:600; color:var(--accent); }
+  .chips { position:sticky; top:0; z-index:5; background:var(--bg); padding:10px 0; margin-bottom:6px; overflow-x:auto; white-space:nowrap; scrollbar-width:none; }
+  .chips::-webkit-scrollbar { display:none; }
+  .chip { display:inline-block; padding:8px 14px; margin-right:6px; background:var(--card); border:1.5px solid var(--line); border-radius:99px; font-size:13px; font-weight:700; color:var(--mute); cursor:pointer; }
+  .chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .eyebrow { font-size:11px; font-weight:700; letter-spacing:.08em; color:var(--mute); margin:6px 0 10px; }
+  .item { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; width:100%; padding:14px; background:var(--card); border:1.5px solid var(--line); border-radius:14px; margin-bottom:8px; text-align:left; cursor:pointer; }
+  .item.chosen { border-color:var(--accent); background:var(--accent-soft); }
+  .item-name { font-size:15px; font-weight:700; line-height:1.3; }
+  .item-desc { font-size:12px; color:var(--mute); margin-top:4px; line-height:1.4; }
+  .item-price { font-size:14px; font-weight:700; white-space:nowrap; padding-top:1px; }
+  .badge { display:inline-block; font-size:10px; font-weight:700; border:1px solid var(--line); border-radius:99px; padding:1px 6px; margin-left:6px; color:var(--mute); vertical-align:middle; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 14px; background:var(--card); border:1px solid var(--line); border-radius:12px; margin-bottom:7px; }
+  .row-name { font-size:13px; font-weight:700; }
+  .row-menu { font-size:12px; color:#666; text-align:right; }
+  .row-note { font-size:11px; color:var(--mute); margin-top:2px; }
+  .count { font-size:17px; font-weight:800; color:var(--accent); white-space:nowrap; }
+  .label { font-size:11px; font-weight:700; letter-spacing:.05em; color:var(--mute); margin:18px 0 8px; }
+  .total { display:flex; justify-content:space-between; align-items:baseline; padding:14px 16px; background:var(--accent); color:#fff; border-radius:14px; margin:14px 0 6px; }
+  .total b { font-size:20px; }
+  .input-row { display:flex; gap:8px; margin-bottom:14px; }
+  .input-row input { flex:1; min-width:0; padding:12px 14px; border:1.5px solid #D8D0C0; border-radius:12px; font-size:15px; background:#fff; outline:none; }
+  .input-row button { padding:0 18px; background:var(--accent); color:#fff; border:none; border-radius:12px; font-weight:700; font-size:14px; cursor:pointer; }
+  textarea { width:100%; padding:12px 14px; border:1.5px solid #D8D0C0; border-radius:12px; font-size:15px; font-family:inherit; background:#fff; outline:none; resize:none; margin-bottom:12px; }
+  .tags { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:14px; }
+  .tag { padding:8px 13px; background:var(--card); border:1.5px solid var(--line); border-radius:99px; font-size:12px; font-weight:600; color:#7A6A55; cursor:pointer; }
+  .tag.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .hint { background:#EFE8D8; border:1px solid var(--line); border-radius:12px; padding:10px 14px; margin-bottom:10px; font-size:12px; color:#6B5E4A; }
+  .live-on { color:#5A9E5A; font-size:12px; } .live-off { color:#bbb; font-size:12px; }
+  .big { font-size:54px; text-align:center; margin-bottom:8px; }
+  .note-tag { font-size:12px; color:var(--mute); margin-top:6px; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyAiTfYdr8exzMGV3UszUNSce7_53ep5UF0",
+  authDomain: "team-coffee-order.firebaseapp.com",
+  databaseURL: "https://team-coffee-order-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "team-coffee-order",
+  storageBucket: "team-coffee-order.firebasestorage.app",
+  messagingSenderId: "830077337499",
+  appId: "1:830077337499:web:95c3368ff97e3a89a26b3e",
+  measurementId: "G-PW9C2P0VVX"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+// 커피 앱과 데이터가 섞이지 않도록 "modu" 경로 아래에만 저장합니다.
+const ROOT = "modu";
+
+// 카테고리: en = 메뉴판 원래 이름, label = 화면에 보이는 이름
+const CATS = [
+  { id:"pasta",    en:"PASTA",      label:"파스타" },
+  { id:"risotto",  en:"RISOTTO",    label:"리조또" },
+  { id:"cotlet",   en:"COTLET",     label:"돈까스" },
+  { id:"rice",     en:"RICE",       label:"밥" },
+  { id:"best",     en:"BESTMENU",   label:"베스트" },
+  { id:"salad",    en:"SALAD",      label:"샐러드" },
+  { id:"fried",    en:"FRIDE",      label:"튀김" },
+  { id:"stirfry",  en:"STIRFRIDE",  label:"볶음·무침" },
+  { id:"soup",     en:"SOUP",       label:"탕·국물" },
+];
+
+// spicy:true → 🌶️ 표시 / best:true → "대표" 뱃지
+const MENU = [
+  { id:"pasta_pecante",       cat:"pasta",   name:"삐칸테 해산물 크림 파스타", price:16000, spicy:true, best:true, desc:"해산물·통통한 새우살·꽃게, 날치알 올린 매콤한 크림 파스타" },
+  { id:"pasta_shrimp_skirt",  cat:"pasta",   name:"쉬림프 부채살 파스타",     price:20000, spicy:true, desc:"새우살에 살치살을 올린 살짝 매콤한 파스타" },
+  { id:"pasta_shrimp_cream",  cat:"pasta",   name:"쉬림프 크림 파스타",       price:13000, desc:"통통한 새우살이 들어간 크림 파스타" },
+  { id:"pasta_carbonara",     cat:"pasta",   name:"까르보나라",               price:13000, best:true, desc:"베이컨이 들어간 까르보나라" },
+  { id:"pasta_shrimp_rose",   cat:"pasta",   name:"쉬림프 로제 파스타",       price:13000, desc:"토마토소스와 크림소스가 조화로운 로제 파스타" },
+  { id:"pasta_seafood_tomato",cat:"pasta",   name:"해산물 토마토 파스타",     price:13000, desc:"다양한 해산물이 들어간 토마토 파스타" },
+
+  { id:"risotto_bacon_cream", cat:"risotto", name:"베이컨 크림 리조또",       price:13000, desc:"고소한 까르보나라식 리조또" },
+  { id:"risotto_shrimp_skirt",cat:"risotto", name:"쉬림프 부채살 리조또",     price:20000, spicy:true, best:true, desc:"새우살에 살치살을 올린 살짝 매콤한 리조또" },
+  { id:"risotto_shrimp_rose", cat:"risotto", name:"쉬림프 로제 리조또",       price:13000, desc:"토마토소스와 크림소스가 조화로운 로제 리조또" },
+  { id:"risotto_pecante",     cat:"risotto", name:"삐칸테 해산물 크림 리조또", price:16000, spicy:true, desc:"해산물·새우살, 날치알 올린 매콤한 크림 리조또" },
+
+  { id:"cotlet_house",        cat:"cotlet",  name:"수제 돈까스",              price:12000, desc:"사이드메뉴·후식 미제공" },
+
+  { id:"rice_nakji",          cat:"rice",    name:"낙지덮밥",                 price:12000, spicy:true, desc:"야채와 낙지를 볶아 참기름으로 마무리한 매콤한 덮밥" },
+  { id:"rice_seafood_fried",  cat:"rice",    name:"해물볶음밥",               price:12000, desc:"여러 해산물과 특제 양념으로 볶은 볶음밥" },
+  { id:"rice_bacon_kimchi",   cat:"rice",    name:"베이컨김치볶음밥",         price:12000, spicy:true, desc:"다진 김치·베이컨·채소를 버터에 볶음 (계란후라이 포함)" },
+  { id:"rice_shrimp_fried",   cat:"rice",    name:"새우볶음밥",               price:12000, desc:"통통한 새우와 파기름으로 볶은 자극적이지 않은 볶음밥" },
+
+  { id:"best_seafood_tteok",  cat:"best",    name:"해물치즈떡볶이(2인)",      price:20000, spicy:true, desc:"푸짐한 해산물과 모짜렐라치즈가 올라간 해물떡볶이" },
+  { id:"best_sausage_veg",    cat:"best",    name:"소세지야채볶음(1~2인)",    price:18000, spicy:true, desc:"비엔나소세지와 야채를 볶아 만든 안주" },
+  { id:"best_chicken_potato", cat:"best",    name:"치킨봉윙&포테이토(2인)",   price:18000, best:true, desc:"짭쪼름한 윙·봉과 감자튀김" },
+
+  { id:"salad_shrimp_skirt",  cat:"salad",   name:"쉬림프 부채살 샐러드(2인)", price:20000, best:true, desc:"특수채소·대추토마토에 특제 아그레스토 드레싱" },
+
+  { id:"fried_smoked_chicken",cat:"fried",   name:"튀긴훈제치킨&감자튀김",    price:20000 },
+  { id:"fried_wing_bong",     cat:"fried",   name:"치킨봉&윙(감자튀김X)",     price:16000, spicy:true },
+
+  { id:"stir_golbaengi",      cat:"stirfry", name:"골뱅이무침&소면(2인)",     price:22000, spicy:true },
+  { id:"stir_jeyuk_tofu",     cat:"stirfry", name:"제육두부김치(2인)",        price:20000, spicy:true },
+
+  { id:"soup_jjamppong",      cat:"soup",    name:"해물짬뽕탕(2인)",          price:20000, spicy:true },
+  { id:"soup_tteokbokki",     cat:"soup",    name:"국물떡볶이(2인)",          price:20000, spicy:true, desc:"밀떡·비엔나소세지·삶은계란·어묵 (신라면 사리 제공)" },
+
+];
+
+const DEFAULT_MEMBERS = ["곽창용","김대업","이영종","정광화","김기병","임승현","조인규","호지철","홍순철","이진"];
+const MEMBERS_VERSION = "v2";
+
+let state = {
+  screen: "name",   // name | home | order | note | done | summary | settings
+  myName: "",
+  members: DEFAULT_MEMBERS.slice(),
+  orders: {},
+  history: {},
+  activeCat: "pasta",
+  connected: false,
+};
+
+const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const won = n => Number(n).toLocaleString("ko-KR") + "원";
+const getMenu = id => MENU.find(m => m.id === id);
+const nameHtml = m => esc(m.name) + (m.spicy ? " 🌶️" : "");
+function getOrder(name){ const o = state.orders[name]; return (o && typeof o === "object") ? o : null; }
+function totalOrdered(){ return state.members.filter(m => getOrder(m)).length; }
+function progress(){ return state.members.length ? Math.round(totalOrdered() / state.members.length * 100) : 0; }
+
+// Firebase 실시간 연결
+db.ref(ROOT + "/orders").on("value", snap => { state.orders = snap.val() || {}; state.connected = true; render(); });
+db.ref(ROOT + "/history").on("value", snap => { state.history = snap.val() || {}; render(); });
+db.ref(ROOT + "/members").on("value", snap => { if (snap.val()) state.members = snap.val(); render(); });
+
+// 팀원 순서가 코드와 다르면 한 번만 코드 순서로 맞춰 저장합니다.
+db.ref(ROOT + "/membersVersion").once("value").then(snap => {
+  if (snap.val() !== MEMBERS_VERSION) {
+    db.ref(ROOT + "/members").set(DEFAULT_MEMBERS);
+    db.ref(ROOT + "/membersVersion").set(MEMBERS_VERSION);
+  }
+});
+
+function saveMembers(list){ state.members = list; db.ref(ROOT + "/members").set(list); }
+
+function statusList(){
+  return state.members.map(m => {
+    const o = getOrder(m), mm = o ? getMenu(o.menuId) : null;
+    return `<div style="display:flex;justify-content:space-between;font-size:12px;padding:3px 0">
+      <span style="color:#555">${esc(m)}</span>
+      ${mm ? `<span style="color:#5A9E5A">✓ ${nameHtml(mm)}</span>` : '<span style="color:#ccc">미선택</span>'}
+    </div>`;
+  }).join("");
+}
+function liveDot(){ return state.connected ? '<span class="live-on">● 실시간 연결됨</span>' : '<span class="live-off">● 연결 중...</span>'; }
+
+function render(){
+  const app = document.getElementById("app");
+  const s = state;
+
+  // ── 이름 선택 ──
+  if (s.screen === "name") {
+    app.innerHTML = `
+      <div style="padding-top:56px">
+        <div class="center" style="margin-bottom:26px">
+          <div style="font-size:48px">🍝</div>
+          <h1 style="margin-top:8px">모두카페 주문</h1>
+          <div class="sub">내 이름을 선택하세요</div>
+          <div style="margin-top:6px">${liveDot()}</div>
+        </div>
+        ${s.members.map((m, i) => {
+          const o = getOrder(m), mm = o ? getMenu(o.menuId) : null;
+          return `<button class="member ${mm ? 'done' : ''}" onclick="pickName(${i})">
+            <span>${esc(m)}</span>${mm ? `<small>✓ ${nameHtml(mm)}</small>` : ''}
+          </button>`;
+        }).join("")}
+        <div class="label">목록에 없으면</div>
+        <div class="input-row">
+          <input id="nameInput" placeholder="이름 직접 입력" onkeydown="if(event.key==='Enter')addNewName()">
+          <button onclick="addNewName()">확인</button>
+        </div>
+      </div>`;
+    return;
+  }
+
+  // ── 메뉴 선택 ──
+  if (s.screen === "order") {
+    const my = getOrder(s.myName);
+    const cat = CATS.find(c => c.id === s.activeCat) || CATS[0];
+    const recent = (s.history[s.myName] || []).slice(0, 3).map(getMenu).filter(Boolean);
+    app.innerHTML = `
+      <div style="padding-top:34px">
+        <div style="margin-bottom:12px"><button class="back" onclick="go('${my ? 'done' : 'name'}')">←</button><b>${esc(s.myName)}</b>님, 메뉴를 고르세요</div>
+        ${recent.length ? `<div class="hint">지난번: ${recent.map(m => esc(m.name)).join(" · ")}</div>` : ""}
+        <div class="chips">
+          ${CATS.map(c => `<button class="chip ${c.id === cat.id ? 'on' : ''}" onclick="setCat('${c.id}')">${c.label}</button>`).join("")}
+        </div>
+        <div class="eyebrow">${cat.en}</div>
+        ${MENU.filter(m => m.cat === cat.id).map(m => {
+          const chosen = my && my.menuId === m.id;
+          return `<button class="item ${chosen ? 'chosen' : ''}" onclick="pickMenu('${m.id}')">
+            <div>
+              <div class="item-name">${nameHtml(m)}${m.best ? '<span class="badge">대표</span>' : ''}</div>
+              ${m.desc ? `<div class="item-desc">${esc(m.desc)}</div>` : ''}
+              ${chosen ? '<div class="item-desc" style="color:var(--accent);font-weight:700">✓ 선택됨</div>' : ''}
+            </div>
+            <div class="item-price">${won(m.price)}</div>
+          </button>`;
+        }).join("")}
+        <div class="center sub" style="margin-top:14px">🌶️ = 매운 메뉴</div>
+      </div>`;
+    return;
+  }
+
+  // ── 주문 완료 ──
+  if (s.screen === "done") {
+    const my = getOrder(s.myName), m = my ? getMenu(my.menuId) : null;
+    app.innerHTML = `
+      <div style="padding-top:56px">
+        <div class="big">🍽️</div>
+        <div class="center">
+          <h2>${m ? nameHtml(m) : "주문 완료"}</h2>
+          <div class="sub">주문이 접수됐어요!</div>
+        </div>
+        <div class="card" style="margin-top:22px">
+          <div style="display:flex;justify-content:space-between"><span style="font-size:13px;color:#666">팀 전체 현황</span><span style="font-size:12px;color:#999">${totalOrdered()}/${s.members.length}명</span></div>
+          <div class="bar"><i style="width:${progress()}%"></i></div>
+          <div style="margin-top:8px">${statusList()}</div>
+        </div>
+        <button class="btn-sub" onclick="go('order')">메뉴 변경하기</button>
+        <button class="btn-main" onclick="go('summary')">전체 주문 보기</button>
+        <button class="btn-ghost" onclick="cancelOrder()">주문 취소</button>
+        <button class="link" onclick="go('name')">다른 사람으로 변경</button>
+      </div>`;
+    return;
+  }
+
+  // ── 홈 ──
+  if (s.screen === "home") {
+    app.innerHTML = `
+      <div style="padding-top:50px">
+        <div class="center" style="margin-bottom:22px">
+          <div style="font-size:46px">🍝</div>
+          <h1 style="margin-top:8px">모두카페 주문</h1>
+          <div style="margin-top:4px">${liveDot()}</div>
+        </div>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between"><span style="font-size:13px;color:#666">주문 현황</span><span style="font-size:12px;color:#999">${totalOrdered()}/${s.members.length}명</span></div>
+          <div class="bar"><i style="width:${progress()}%"></i></div>
+          <div style="margin-top:8px">${statusList()}</div>
+        </div>
+        <button class="btn-main" onclick="go('name')">내 메뉴 선택하기</button>
+        ${totalOrdered() > 0 ? `<button class="btn-sub" onclick="go('summary')">전체 집계 보기 (${totalOrdered()}건)</button>` : ""}
+        <button class="btn-ghost" onclick="go('settings')">팀원 관리</button>
+      </div>`;
+    return;
+  }
+
+  // ── 집계 ──
+  if (s.screen === "summary") {
+    const counts = {};
+    Object.values(s.orders).forEach(o => { if (o && o.menuId) counts[o.menuId] = (counts[o.menuId] || 0) + 1; });
+    let sum = 0, n = 0;
+    MENU.forEach(m => { if (counts[m.id]) { sum += m.price * counts[m.id]; n += counts[m.id]; } });
+    app.innerHTML = `
+      <div style="padding-top:34px">
+        <div style="margin-bottom:16px"><button class="back" onclick="go('home')">←</button><b style="font-size:17px">주문 집계</b></div>
+        ${n === 0 ? '<p style="color:#bbb;font-size:14px;margin-bottom:16px">아직 주문이 없습니다</p>' : ""}
+        ${CATS.map(c => {
+          const items = MENU.filter(m => m.cat === c.id && counts[m.id]);
+          if (!items.length) return "";
+          return `<div class="label">${c.en} · ${c.label}</div>` + items.map(m => `
+            <div class="row"><span class="row-name">${nameHtml(m)}</span><span class="count">${counts[m.id]}개</span></div>`).join("");
+        }).join("")}
+        ${n > 0 ? `<div class="total"><span>총 ${n}개</span><b>${won(sum)}</b></div>` : ""}
+        <div class="label">팀원별 주문</div>
+        ${s.members.map(m => {
+          const o = getOrder(m), mm = o ? getMenu(o.menuId) : null;
+          return `<div class="row">
+            <span class="row-name">${esc(m)}</span>
+            ${mm ? `<div class="row-menu">${nameHtml(mm)} · ${won(mm.price)}</div>`
+                 : '<span style="font-size:12px;color:#ccc">미선택</span>'}
+          </div>`;
+        }).join("")}
+        <button class="btn-sub" style="margin-top:18px" onclick="confirmReset()">주문 마감 & 이력 저장</button>
+      </div>`;
+    return;
+  }
+
+  // ── 팀원 관리 ──
+  if (s.screen === "settings") {
+    app.innerHTML = `
+      <div style="padding-top:34px">
+        <div style="margin-bottom:16px"><button class="back" onclick="go('home')">←</button><b style="font-size:17px">팀원 관리</b></div>
+        <div class="input-row">
+          <input id="newMemberInput" placeholder="이름 입력 후 추가" onkeydown="if(event.key==='Enter')addMember()">
+          <button onclick="addMember()">추가</button>
+        </div>
+        ${s.members.map((m, i) => `
+          <div class="row"><span class="row-name">${esc(m)}</span>
+            <button onclick="removeMember(${i})" style="background:none;border:none;color:#bbb;font-size:13px;cursor:pointer">삭제</button></div>`).join("")}
+      </div>`;
+    return;
+  }
+}
+
+function go(screen){ state.screen = screen; render(); window.scrollTo(0, 0); }
+function setCat(id){ state.activeCat = id; render(); }
+function cleanName(n){ return n.trim().replace(/[.#$\/\[\]]/g, ""); }
+function pickName(i){
+  state.myName = state.members[i];
+  state.screen = getOrder(state.myName) ? "done" : "order";
+  render(); window.scrollTo(0, 0);
+}
+function addNewName(){
+  const inp = document.getElementById("nameInput");
+  const n = cleanName(inp ? inp.value : "");
+  if (!n) return;
+  if (!state.members.includes(n)) saveMembers([...state.members, n]);
+  state.myName = n; state.screen = "order"; render();
+}
+function pickMenu(id){
+  db.ref(ROOT + "/orders/" + state.myName).set({ menuId: id });
+  state.screen = "done"; render(); window.scrollTo(0, 0);
+}
+function cancelOrder(){
+  if (!confirm("내 주문을 취소할까요?")) return;
+  db.ref(ROOT + "/orders/" + state.myName).remove();
+  state.screen = "name"; render(); window.scrollTo(0, 0);
+}
+function addMember(){
+  const inp = document.getElementById("newMemberInput");
+  const n = cleanName(inp ? inp.value : "");
+  if (n && !state.members.includes(n)) saveMembers([...state.members, n]);
+  if (inp) inp.value = "";
+}
+function removeMember(i){
+  const name = state.members[i];
+  if (!confirm(name + "님을 삭제할까요?")) return;
+  saveMembers(state.members.filter((_, k) => k !== i));
+  db.ref(ROOT + "/orders/" + name).remove();
+}
+function confirmReset(){
+  if (!confirm("주문을 마감하고 이력을 저장할까요?\n다음 주문을 위해 주문이 초기화됩니다.")) return;
+  const h = { ...state.history };
+  Object.entries(state.orders).forEach(([m, o]) => {
+    if (!o || !o.menuId) return;
+    h[m] = [o.menuId, ...(h[m] || [])].slice(0, 10);
+  });
+  db.ref(ROOT + "/history").set(h);
+  db.ref(ROOT + "/orders").remove();
+  state.screen = "home"; render();
+}
+
+render();
+</script>
+</body>
+</html>
